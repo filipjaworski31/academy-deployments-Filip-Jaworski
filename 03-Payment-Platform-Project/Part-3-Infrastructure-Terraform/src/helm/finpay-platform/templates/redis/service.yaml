@@ -1,0 +1,19 @@
+{{- if .Values.redis.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.redis.name }}-service
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.redis.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.redis.service.type }}
+  clusterIP: None  # Headless service for StatefulSet
+  selector:
+    {{- include "finpay.redis.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: redis
+    port: {{ .Values.redis.service.port }}
+    targetPort: 6379
+    protocol: TCP
+{{- end }}

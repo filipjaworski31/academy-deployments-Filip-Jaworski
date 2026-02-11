@@ -1,0 +1,22 @@
+apiVersion: v1
+entries:
+  nginx-app:
+  - apiVersion: v2
+    appVersion: 1.25.3
+    created: "2026-01-05T16:16:26.3973841+01:00"
+    description: A production-grade NGINX microservice with authentication, persistence,
+      and autoscaling
+    digest: 315415fcd91711dee00845f67918f48bb428a5498e05ddd13480b0727adabbc7
+    keywords:
+    - nginx
+    - microservice
+    - kubernetes
+    maintainers:
+    - email: my-email@example.com
+      name: Filip
+    name: nginx-app
+    type: application
+    urls:
+    - https://fiilipjaworski31.github.io/k8s-microservice-part3/nginx-app-1.0.0.tgz
+    version: 1.0.0
+generated: "2026-01-05T16:16:26.3963448+01:00"

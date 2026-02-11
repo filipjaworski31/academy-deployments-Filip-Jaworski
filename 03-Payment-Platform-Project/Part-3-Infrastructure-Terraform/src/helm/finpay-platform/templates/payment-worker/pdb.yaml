@@ -1,0 +1,14 @@
+{{- if and .Values.paymentWorker.enabled .Values.paymentWorker.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.paymentWorker.name }}-pdb
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.paymentWorker.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.paymentWorker.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "finpay.paymentWorker.selectorLabels" . | nindent 6 }}
+{{- end }}

@@ -1,0 +1,18 @@
+{{- if .Values.paymentApi.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.paymentApi.name }}-service
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.paymentApi.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.paymentApi.service.type }}
+  selector:
+    {{- include "finpay.paymentApi.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: {{ .Values.paymentApi.service.port }}
+    targetPort: {{ .Values.paymentApi.service.targetPort }}
+    protocol: TCP
+{{- end }}

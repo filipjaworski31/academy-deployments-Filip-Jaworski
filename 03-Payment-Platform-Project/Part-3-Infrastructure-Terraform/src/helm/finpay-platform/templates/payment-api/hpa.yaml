@@ -1,0 +1,34 @@
+{{- if and .Values.paymentApi.enabled .Values.paymentApi.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Values.paymentApi.name }}-hpa
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.paymentApi.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Values.paymentApi.name }}
+  minReplicas: {{ .Values.paymentApi.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.paymentApi.autoscaling.maxReplicas }}
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.paymentApi.autoscaling.targetCPUUtilizationPercentage }}
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.paymentApi.autoscaling.targetMemoryUtilizationPercentage }}
+  behavior:
+    scaleUp:
+      {{- toYaml .Values.paymentApi.autoscaling.scaleUpBehavior | nindent 6 }}
+    scaleDown:
+      {{- toYaml .Values.paymentApi.autoscaling.scaleDownBehavior | nindent 6 }}
+{{- end }}

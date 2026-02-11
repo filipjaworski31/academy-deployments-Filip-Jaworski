@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nginx-app.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nginx-app.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "nginx-app.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "nginx-app.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+      - name: nginx
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - containerPort: {{ .Values.service.targetPort }}
+          protocol: TCP
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        volumeMounts:
+        - name: nginx-config-volume
+          mountPath: /etc/nginx/conf.d
+        - name: nginx-secret-volume
+          mountPath: /etc/nginx/secrets
+          readOnly: true
+        {{- if .Values.persistence.enabled }}
+        - name: nginx-storage
+          mountPath: /usr/share/nginx/html
+        {{- end }}
+      volumes:
+      - name: nginx-config-volume
+        configMap:
+          name: {{ include "nginx-app.fullname" . }}-config
+      - name: nginx-secret-volume
+        secret:
+          secretName: {{ include "nginx-app.fullname" . }}-secret
+      {{- if .Values.persistence.enabled }}
+      - name: nginx-storage
+        persistentVolumeClaim:
+          claimName: {{ include "nginx-app.fullname" . }}-pvc
+      {{- end }}

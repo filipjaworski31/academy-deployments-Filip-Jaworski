@@ -1,0 +1,9 @@
+apiVersion: v2
+name: nginx-app
+description: A Helm chart for Nginx microservice deployment
+type: application
+version: 0.1.1
+appVersion: "1.25"
+maintainers:
+  - name: Filip Jaworski
+    email: filip@example.com

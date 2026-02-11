@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config  # FIXED: Removed 's' from "app-configs" - Deployment references "app-config"
+data:
+  MODE: "production"
+  APP_PORT: "8080"

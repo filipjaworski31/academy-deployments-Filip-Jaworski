@@ -1,0 +1,51 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - postgresql-15
+  - postgresql-contrib-15
+  - acl
+
+write_files:
+  - path: /tmp/setup-postgres.sh
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      set -e
+      
+      # Wait for PostgreSQL to be ready
+      until pg_isready -U postgres; do
+        echo "Waiting for PostgreSQL to start..."
+        sleep 2
+      done
+      
+      # Configure PostgreSQL
+      sudo -u postgres psql << EOSQL
+      ALTER USER postgres PASSWORD '${postgres_password}';
+      CREATE USER finpay_app WITH PASSWORD '${postgres_password}';
+      CREATE DATABASE finpay_db OWNER finpay_app;
+      GRANT ALL PRIVILEGES ON DATABASE finpay_db TO finpay_app;
+      EOSQL
+      
+      # Update postgresql.conf
+      sed -i "s/#listen_addresses = 'localhost'/listen_addresses = '*'/" /etc/postgresql/15/main/postgresql.conf
+      sed -i "s/max_connections = 100/max_connections = 50/" /etc/postgresql/15/main/postgresql.conf
+      sed -i "s/shared_buffers = 128MB/shared_buffers = 512MB/" /etc/postgresql/15/main/postgresql.conf
+      
+      # Update pg_hba.conf - allow AKS subnet
+      echo "host    all             all             10.0.0.0/23             md5" >> /etc/postgresql/15/main/pg_hba.conf
+      
+      # Restart PostgreSQL
+      systemctl restart postgresql
+      
+      echo "PostgreSQL setup completed successfully" > /var/log/postgres-setup-complete.log
+
+runcmd:
+  - systemctl enable postgresql
+  - systemctl start postgresql
+  - sleep 5
+  - /tmp/setup-postgres.sh
+  - rm /tmp/setup-postgres.sh
+
+final_message: "PostgreSQL VM setup complete after $UPTIME seconds"

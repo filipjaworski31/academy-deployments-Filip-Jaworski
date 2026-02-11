@@ -1,0 +1,11 @@
+.terraform/
+.terragrunt-cache/
+*.tfstate
+*.tfstate.backup
+.terraform.lock.hcl
+.DS_Store
+Thumbs.db
+*.pem
+*.key
+.idea/
+.vscode/

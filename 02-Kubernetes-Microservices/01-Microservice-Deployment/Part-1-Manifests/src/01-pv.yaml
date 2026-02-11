@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: app-pv
+  labels:
+    type: fast  # FIXED: Changed from "local" to "fast" - must match PVC selector matchLabels
+spec:
+  capacity:
+    storage: 2Gi  # FIXED: Changed from 1Gi to 2Gi - must meet PVC storage request of 2Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteMany  # FIXED: Changed from ReadWriteOnce - must match PVC accessMode requirement
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: standard  # FIXED: Changed from "app-storage" to "standard" - must match PVC storageClassName
+  hostPath:
+    path: /mnt/data/app
+
+  # 4 fixes:
+  # 1. Changed from "local" to "fast" - must match PVC selector matchLabels
+  # 2. Changed from 1Gi to 2Gi - must meet PVC storage request of 2Gi
+  # 3. Changed from ReadWriteOnce to ReadWriteMany - must match PVC accessMode requirement
+  # 4. Changed from "app-storage" to "standard" - must match PVC storageClassName

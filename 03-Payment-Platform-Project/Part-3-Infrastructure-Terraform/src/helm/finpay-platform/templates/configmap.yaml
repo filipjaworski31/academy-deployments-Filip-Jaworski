@@ -1,0 +1,22 @@
+{{- if .Values.configMap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "finpay.fullname" . }}-config
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.labels" . | nindent 4 }}
+data:
+  # Payment API config
+  PAYMENT_API_LOG_LEVEL: {{ .Values.paymentApi.env.LOG_LEVEL | quote }}
+  PAYMENT_API_PORT: {{ .Values.paymentApi.env.PORT | quote }}
+  REDIS_URL: {{ .Values.paymentApi.env.REDIS_URL | quote }}
+  
+  # Payment Worker config
+  PAYMENT_WORKER_LOG_LEVEL: {{ .Values.paymentWorker.env.LOG_LEVEL | quote }}
+  WORKER_CONCURRENCY: {{ .Values.paymentWorker.env.WORKER_CONCURRENCY | quote }}
+  WORKER_REDIS_URL: {{ .Values.paymentWorker.env.REDIS_URL | quote }}
+  
+  # Common config
+  ENVIRONMENT: {{ .Values.global.environment | quote }}
+{{- end }}

@@ -1,0 +1,40 @@
+{{- if and .Values.paymentWorker.enabled .Values.networkPolicies.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.paymentWorker.name }}-netpol
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.paymentWorker.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "finpay.paymentWorker.selectorLabels" . | nindent 6 }}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []  # Worker doesn't accept incoming traffic
+  egress:
+  # Allow to Redis
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "finpay.redis.selectorLabels" . | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: 6379
+  # Allow to PostgreSQL (external)
+  - to:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 5432
+  # Allow DNS
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+{{- end }}

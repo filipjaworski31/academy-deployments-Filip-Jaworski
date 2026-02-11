@@ -1,0 +1,57 @@
+global:
+  namespace: finpay-dev
+  environment: dev
+
+image:
+  tag: "dev"
+  pullPolicy: Always
+
+paymentApi:
+  replicaCount: 1
+  autoscaling:
+    minReplicas: 1
+    maxReplicas: 3
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "500m"
+  env:
+    LOG_LEVEL: debug
+
+paymentWorker:
+  replicaCount: 1
+  autoscaling:
+    minReplicas: 1
+    maxReplicas: 2
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "150m"
+    limits:
+      memory: "512Mi"
+      cpu: "750m"
+  env:
+    LOG_LEVEL: debug
+    WORKER_CONCURRENCY: "2"
+
+redis:
+  persistence:
+    size: 5Gi
+
+ingress:
+  hosts:
+    - host: api-dev.finpay.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: payment-api-service
+              port: 8080
+  tls:
+    - secretName: finpay-dev-tls
+      hosts:
+        - api-dev.finpay.com

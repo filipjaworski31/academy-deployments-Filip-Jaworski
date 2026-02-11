@@ -1,0 +1,79 @@
+{{- if .Values.paymentApi.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.paymentApi.name }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.paymentApi.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.paymentApi.autoscaling.enabled }}
+  replicas: {{ .Values.paymentApi.replicaCount }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "finpay.paymentApi.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "finpay.paymentApi.selectorLabels" . | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "finpay.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+      - name: {{ .Values.paymentApi.name }}
+        image: "{{ .Values.image.registry }}/{{ .Values.paymentApi.image.repository }}:{{ .Values.paymentApi.image.tag | default .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.paymentApi.service.targetPort }}
+          protocol: TCP
+        env:
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "finpay.fullname" . }}-config
+              key: PAYMENT_API_LOG_LEVEL
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "finpay.fullname" . }}-config
+              key: PAYMENT_API_PORT
+        - name: REDIS_URL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "finpay.fullname" . }}-config
+              key: REDIS_URL
+        - name: ENVIRONMENT
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "finpay.fullname" . }}-config
+              key: ENVIRONMENT
+        {{- if .Values.secrets.enabled }}
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "finpay.fullname" . }}-secret
+              key: DATABASE_URL
+        {{- end }}
+        livenessProbe:
+          {{- toYaml .Values.paymentApi.healthChecks.livenessProbe | nindent 10 }}
+        readinessProbe:
+          {{- toYaml .Values.paymentApi.healthChecks.readinessProbe | nindent 10 }}
+        startupProbe:
+          {{- toYaml .Values.paymentApi.healthChecks.startupProbe | nindent 10 }}
+        resources:
+          {{- toYaml .Values.paymentApi.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 10 }}
+{{- end }}

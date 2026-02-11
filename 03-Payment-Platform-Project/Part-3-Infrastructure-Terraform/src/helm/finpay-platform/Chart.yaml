@@ -1,0 +1,14 @@
+apiVersion: v2
+name: finpay-platform
+description: FinPay Payment Platform - Production-ready Helm Chart
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - finpay
+  - payment
+  - kubernetes
+  - production
+maintainers:
+  - name: Filip Jaworski
+    email: filip@finpay.com

@@ -1,0 +1,48 @@
+global:
+  namespace: finpay-production
+  environment: production
+
+image:
+  registry: finpayacrfilip.azurecr.io
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+paymentApi:
+  replicaCount: 3
+  podDisruptionBudget:
+    minAvailable: 2
+  env:
+    LOG_LEVEL: info
+
+paymentWorker:
+  replicaCount: 2
+  podDisruptionBudget:
+    minAvailable: 1
+  env:
+    LOG_LEVEL: info
+    WORKER_CONCURRENCY: "4"
+
+redis:
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: "managed-premium"
+
+ingress:
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: api.finpay.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: payment-api-service
+              port: 8080
+  tls:
+    - secretName: finpay-prod-tls
+      hosts:
+        - api.finpay.com

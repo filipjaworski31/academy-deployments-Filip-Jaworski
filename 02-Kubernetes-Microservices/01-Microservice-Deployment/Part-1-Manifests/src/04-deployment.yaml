@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-deployment
+spec:
+  replicas: 2  # FIXED: Changed from 0 to 2 - zero replicas means no pods will run
+  selector:
+    matchLabels:
+      app: my-app
+  template:
+    metadata:
+      labels:
+        app: my-app  # FIXED: Removed 's' from "my-apps" - must match selector.matchLabels above
+    spec:
+      containers:
+        - name: my-app
+          image: nginx:1.27-alpine  # FIXED: Removed 's' from "alpines" - correct tag is "alpine"
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80 # FIXED: Changed from 8080 to 80 - container listens on port 80
+          envFrom:
+            - configMapRef:
+                name: app-config  # FIXED: Matches corrected ConfigMap name (was inconsistent)
+          volumeMounts:
+            - name: data  # FIXED: Changed to match volume name below (was "data" vs "datas")
+              mountPath: /var/lib/app
+      volumes:
+        - name: data  # FIXED: Removed 's' from "datas" - must match volumeMounts[].name above
+          persistentVolumeClaim:
+            claimName: app-pvc  # FIXED: Changed from "app-data-pvc" - actual PVC name is "app-pvc"
+
+  # 7 fixes:
+  # 1. Changed from 0 to 2 - zero replicas means no pods will run
+  # 2. Removed 's' from "my-apps" - must match selector.matchLabels above
+  # 3. Removed 's' from "alpines" - correct tag is "alpine"
+  # 4. Changed from 8080 to 80 - container listens on port 80
+  # 5. Matches corrected ConfigMap name (was inconsistent)
+  # 6. Changed to match volume name below (was "data" vs "datas")
+  # 7. Changed from "app-data-pvc" - actual PVC name is "app-pvc"

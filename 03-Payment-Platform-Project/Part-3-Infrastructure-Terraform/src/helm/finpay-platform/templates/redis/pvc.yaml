@@ -1,0 +1,4 @@
+{{- if and .Values.redis.enabled .Values.redis.persistence.enabled }}
+# PVC is created automatically by StatefulSet volumeClaimTemplates
+# This file is kept for reference and can be used for manual PVC creation if needed
+{{- end }}

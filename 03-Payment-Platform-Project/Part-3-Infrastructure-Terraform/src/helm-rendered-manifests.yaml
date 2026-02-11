@@ -1,0 +1,771 @@
+---
+# Source: finpay-platform/templates/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    name: finpay-production
+---
+# Source: finpay-platform/templates/payment-api/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payment-api-netpol
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: finpay-platform
+      app.kubernetes.io/instance: finpay-platform
+      app.kubernetes.io/component: payment-api
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # Allow from Ingress Controller
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 8080
+  egress:
+  # Allow to Redis
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: finpay-platform
+          app.kubernetes.io/instance: finpay-platform
+          app.kubernetes.io/component: redis
+    ports:
+    - protocol: TCP
+      port: 6379
+  # Allow to PostgreSQL (external)
+  - to:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 5432
+  # Allow DNS
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+---
+# Source: finpay-platform/templates/payment-worker/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payment-worker-netpol
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-worker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: finpay-platform
+      app.kubernetes.io/instance: finpay-platform
+      app.kubernetes.io/component: payment-worker
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []  # Worker doesn't accept incoming traffic
+  egress:
+  # Allow to Redis
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: finpay-platform
+          app.kubernetes.io/instance: finpay-platform
+          app.kubernetes.io/component: redis
+    ports:
+    - protocol: TCP
+      port: 6379
+  # Allow to PostgreSQL (external)
+  - to:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 5432
+  # Allow DNS
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+---
+# Source: finpay-platform/templates/redis/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-netpol
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: redis
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: finpay-platform
+      app.kubernetes.io/instance: finpay-platform
+      app.kubernetes.io/component: redis
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # Allow from Payment API
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: finpay-platform
+          app.kubernetes.io/instance: finpay-platform
+          app.kubernetes.io/component: payment-api
+    ports:
+    - protocol: TCP
+      port: 6379
+  # Allow from Payment Worker
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: finpay-platform
+          app.kubernetes.io/instance: finpay-platform
+          app.kubernetes.io/component: payment-worker
+    ports:
+    - protocol: TCP
+      port: 6379
+  egress:
+  # Allow DNS
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+---
+# Source: finpay-platform/templates/payment-api/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: payment-api-pdb
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-api
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: finpay-platform
+      app.kubernetes.io/instance: finpay-platform
+      app.kubernetes.io/component: payment-api
+---
+# Source: finpay-platform/templates/payment-worker/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: payment-worker-pdb
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-worker
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: finpay-platform
+      app.kubernetes.io/instance: finpay-platform
+      app.kubernetes.io/component: payment-worker
+---
+# Source: finpay-platform/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: finpay-platform-secret
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+type: Opaque
+data:
+---
+# Source: finpay-platform/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: finpay-platform-config
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+data:
+  # Payment API config
+  PAYMENT_API_LOG_LEVEL: "info"
+  PAYMENT_API_PORT: "8080"
+  REDIS_URL: "redis://redis-service:6379"
+  
+  # Payment Worker config
+  PAYMENT_WORKER_LOG_LEVEL: "info"
+  WORKER_CONCURRENCY: "4"
+  WORKER_REDIS_URL: "redis://redis-service:6379"
+  
+  # Common config
+  ENVIRONMENT: "production"
+---
+# Source: finpay-platform/templates/payment-api/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-api-service
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/component: payment-api
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+---
+# Source: finpay-platform/templates/redis/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-service
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: redis
+spec:
+  type: ClusterIP
+  clusterIP: None  # Headless service for StatefulSet
+  selector:
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/component: redis
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: 6379
+    protocol: TCP
+---
+# Source: finpay-platform/templates/payment-api/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-api
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-api
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: finpay-platform
+      app.kubernetes.io/instance: finpay-platform
+      app.kubernetes.io/component: payment-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: finpay-platform
+        app.kubernetes.io/instance: finpay-platform
+        app.kubernetes.io/component: payment-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: finpay-sa
+      securityContext:
+        fsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: payment-api
+        image: "finpayacrfilip.azurecr.io/payment-api:1.0.0"
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: finpay-platform-config
+              key: PAYMENT_API_LOG_LEVEL
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: finpay-platform-config
+              key: PAYMENT_API_PORT
+        - name: REDIS_URL
+          valueFrom:
+            configMapKeyRef:
+              name: finpay-platform-config
+              key: REDIS_URL
+        - name: ENVIRONMENT
+          valueFrom:
+            configMapKeyRef:
+              name: finpay-platform-config
+              key: ENVIRONMENT
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: finpay-platform-secret
+              key: DATABASE_URL
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+        readinessProbe:
+          failureThreshold: 2
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 0
+          periodSeconds: 10
+          timeoutSeconds: 3
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+          requests:
+            cpu: 200m
+            memory: 256Mi
+        securityContext:
+          capabilities:
+            drop:
+            - ALL
+          fsGroup: 1000
+          runAsNonRoot: true
+          runAsUser: 1000
+---
+# Source: finpay-platform/templates/payment-worker/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-worker
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-worker
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: finpay-platform
+      app.kubernetes.io/instance: finpay-platform
+      app.kubernetes.io/component: payment-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: finpay-platform
+        app.kubernetes.io/instance: finpay-platform
+        app.kubernetes.io/component: payment-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: finpay-sa
+      securityContext:
+        fsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: payment-worker
+        image: "finpayacrfilip.azurecr.io/payment-worker:1.0.0"
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: finpay-platform-config
+              key: PAYMENT_WORKER_LOG_LEVEL
+        - name: REDIS_URL
+          valueFrom:
+            configMapKeyRef:
+              name: finpay-platform-config
+              key: WORKER_REDIS_URL
+        - name: WORKER_CONCURRENCY
+          valueFrom:
+            configMapKeyRef:
+              name: finpay-platform-config
+              key: WORKER_CONCURRENCY
+        - name: ENVIRONMENT
+          valueFrom:
+            configMapKeyRef:
+              name: finpay-platform-config
+              key: ENVIRONMENT
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: finpay-platform-secret
+              key: DATABASE_URL
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - pgrep -f worker
+          failureThreshold: 3
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+        startupProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - pgrep -f worker
+          failureThreshold: 30
+          initialDelaySeconds: 0
+          periodSeconds: 10
+          timeoutSeconds: 3
+        resources:
+          limits:
+            cpu: 1500m
+            memory: 1Gi
+          requests:
+            cpu: 300m
+            memory: 512Mi
+        securityContext:
+          capabilities:
+            drop:
+            - ALL
+          fsGroup: 1000
+          runAsNonRoot: true
+          runAsUser: 1000
+---
+# Source: finpay-platform/templates/payment-api/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: payment-api-hpa
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: payment-api
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  behavior:
+    scaleUp:
+      policies:
+      - periodSeconds: 15
+        type: Percent
+        value: 100
+      stabilizationWindowSeconds: 60
+    scaleDown:
+      policies:
+      - periodSeconds: 60
+        type: Percent
+        value: 10
+      stabilizationWindowSeconds: 300
+---
+# Source: finpay-platform/templates/payment-worker/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: payment-worker-hpa
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: payment-worker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: payment-worker
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 75
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  behavior:
+    scaleUp:
+      policies:
+      - periodSeconds: 15
+        type: Percent
+        value: 100
+      stabilizationWindowSeconds: 60
+    scaleDown:
+      policies:
+      - periodSeconds: 60
+        type: Percent
+        value: 10
+      stabilizationWindowSeconds: 300
+---
+# Source: finpay-platform/templates/redis/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+    app.kubernetes.io/component: redis
+spec:
+  serviceName: redis-service
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: finpay-platform
+      app.kubernetes.io/instance: finpay-platform
+      app.kubernetes.io/component: redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: finpay-platform
+        app.kubernetes.io/instance: finpay-platform
+        app.kubernetes.io/component: redis
+    spec:
+      serviceAccountName: finpay-sa
+      securityContext:
+        fsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+      - name: redis
+        image: "redis:7-alpine"
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: redis
+          containerPort: 6379
+          protocol: TCP
+        command:
+        - redis-server
+        - --appendonly
+        - "yes"
+        - --save
+        - "60 1000"
+        livenessProbe:
+          tcpSocket:
+            port: 6379
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          capabilities:
+            drop:
+            - ALL
+          fsGroup: 1000
+          runAsNonRoot: true
+          runAsUser: 1000
+        volumeMounts:
+        - name: redis-data
+          mountPath: /data
+  volumeClaimTemplates:
+  - metadata:
+      name: redis-data
+      labels:
+        helm.sh/chart: finpay-platform-1.0.0
+        app.kubernetes.io/name: finpay-platform
+        app.kubernetes.io/instance: finpay-platform
+        app.kubernetes.io/version: "1.0.0"
+        app.kubernetes.io/managed-by: Helm
+        environment: production
+        app.kubernetes.io/component: redis
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      storageClassName: managed-premium
+      resources:
+        requests:
+          storage: 10Gi
+---
+# Source: finpay-platform/templates/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: finpay-platform-ingress
+  namespace: finpay-production
+  labels:
+    helm.sh/chart: finpay-platform-1.0.0
+    app.kubernetes.io/name: finpay-platform
+    app.kubernetes.io/instance: finpay-platform
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    environment: production
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - "api.finpay.com"
+    secretName: finpay-prod-tls
+  rules:
+  - host: "api.finpay.com"
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: payment-api-service
+            port:
+              number: 8080
+---
+# Source: finpay-platform/templates/redis/pvc.yaml
+# PVC is created automatically by StatefulSet volumeClaimTemplates
+# This file is kept for reference and can be used for manual PVC creation if needed

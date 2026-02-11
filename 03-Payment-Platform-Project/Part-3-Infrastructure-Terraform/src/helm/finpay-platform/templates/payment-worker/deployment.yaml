@@ -1,0 +1,73 @@
+{{- if .Values.paymentWorker.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.paymentWorker.name }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.paymentWorker.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.paymentWorker.autoscaling.enabled }}
+  replicas: {{ .Values.paymentWorker.replicaCount }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "finpay.paymentWorker.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "finpay.paymentWorker.selectorLabels" . | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "finpay.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+      - name: {{ .Values.paymentWorker.name }}
+        image: "{{ .Values.image.registry }}/{{ .Values.paymentWorker.image.repository }}:{{ .Values.paymentWorker.image.tag | default .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "finpay.fullname" . }}-config
+              key: PAYMENT_WORKER_LOG_LEVEL
+        - name: REDIS_URL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "finpay.fullname" . }}-config
+              key: WORKER_REDIS_URL
+        - name: WORKER_CONCURRENCY
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "finpay.fullname" . }}-config
+              key: WORKER_CONCURRENCY
+        - name: ENVIRONMENT
+          valueFrom:
+            configMapKeyRef:
+              name: {{ include "finpay.fullname" . }}-config
+              key: ENVIRONMENT
+        {{- if .Values.secrets.enabled }}
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "finpay.fullname" . }}-secret
+              key: DATABASE_URL
+        {{- end }}
+        livenessProbe:
+          {{- toYaml .Values.paymentWorker.healthChecks.livenessProbe | nindent 10 }}
+        startupProbe:
+          {{- toYaml .Values.paymentWorker.healthChecks.startupProbe | nindent 10 }}
+        resources:
+          {{- toYaml .Values.paymentWorker.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 10 }}
+{{- end }}

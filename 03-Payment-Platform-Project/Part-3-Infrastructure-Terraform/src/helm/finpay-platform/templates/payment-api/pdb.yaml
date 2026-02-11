@@ -1,0 +1,14 @@
+{{- if and .Values.paymentApi.enabled .Values.paymentApi.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.paymentApi.name }}-pdb
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "finpay.paymentApi.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.paymentApi.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "finpay.paymentApi.selectorLabels" . | nindent 6 }}
+{{- end }}

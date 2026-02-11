@@ -1,0 +1,32 @@
+🎉 nginx-app has been successfully deployed!
+
+1. Get the application URL by running these commands:
+{{- if eq .Values.service.type "LoadBalancer" }}
+  NOTE: It may take a few minutes for the LoadBalancer IP to be available.
+  
+  Run this command to access your application:
+  
+    minikube service {{ include "nginx-app.fullname" . }} -n {{ .Release.Namespace }}
+  
+  Or check the external IP:
+  
+    kubectl get svc {{ include "nginx-app.fullname" . }} -n {{ .Release.Namespace }}
+{{- else if eq .Values.service.type "ClusterIP" }}
+  
+  Run these commands to access your application:
+  
+    export POD_NAME=$(kubectl get pods -n {{ .Release.Namespace }} -l "app.kubernetes.io/name={{ include "nginx-app.name" . }},app.kubernetes.io/instance={{ .Release.Name }}" -o jsonpath="{.items[0].metadata.name}")
+    kubectl port-forward $POD_NAME -n {{ .Release.Namespace }} 8080:80
+    
+  Then visit http://127.0.0.1:8080 in your browser
+{{- end }}
+
+2. Check deployment status:
+
+    kubectl get all -n {{ .Release.Namespace }}
+
+3. View application logs:
+
+    kubectl logs -f deployment/{{ include "nginx-app.fullname" . }} -n {{ .Release.Namespace }}
+
+📚 For more information, visit: https://github.com/your-repo/nginx-app

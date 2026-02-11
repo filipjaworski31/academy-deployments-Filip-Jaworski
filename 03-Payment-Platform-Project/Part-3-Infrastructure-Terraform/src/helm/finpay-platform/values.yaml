@@ -1,0 +1,248 @@
+# Global configuration
+global:
+  namespace: finpay-production
+  environment: production
+
+# Image configuration
+image:
+  registry: finpayacrfilip.azurecr.io  # Zmień na swoją nazwę ACR
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+# Payment API configuration
+paymentApi:
+  enabled: true
+  name: payment-api
+  replicaCount: 3
+  
+  image:
+    repository: payment-api
+    tag: ""  # Overrides global tag if set
+  
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "200m"
+    limits:
+      memory: "512Mi"
+      cpu: "1000m"
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+    scaleUpBehavior:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 15
+    scaleDownBehavior:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+  
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+  
+  service:
+    type: ClusterIP
+    port: 8080
+    targetPort: 8080
+  
+  healthChecks:
+    livenessProbe:
+      httpGet:
+        path: /health
+        port: 8080
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /ready
+        port: 8080
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 2
+    startupProbe:
+      httpGet:
+        path: /health
+        port: 8080
+      initialDelaySeconds: 0
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 30
+  
+  env:
+    LOG_LEVEL: info
+    PORT: "8080"
+    REDIS_URL: "redis://redis-service:6379"
+    # DATABASE_URL comes from secret
+
+# Payment Worker configuration
+paymentWorker:
+  enabled: true
+  name: payment-worker
+  replicaCount: 2
+  
+  image:
+    repository: payment-worker
+    tag: ""
+  
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "300m"
+    limits:
+      memory: "1Gi"
+      cpu: "1500m"
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 75
+    targetMemoryUtilizationPercentage: 80
+    scaleUpBehavior:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 15
+    scaleDownBehavior:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+  
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  
+  healthChecks:
+    livenessProbe:
+      exec:
+        command:
+          - /bin/sh
+          - -c
+          - pgrep -f worker
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    startupProbe:
+      exec:
+        command:
+          - /bin/sh
+          - -c
+          - pgrep -f worker
+      initialDelaySeconds: 0
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 30
+  
+  env:
+    LOG_LEVEL: info
+    REDIS_URL: "redis://redis-service:6379"
+    WORKER_CONCURRENCY: "4"
+
+# Redis configuration
+redis:
+  enabled: true
+  name: redis
+  
+  image:
+    repository: redis
+    tag: "7-alpine"
+  
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "500m"
+  
+  persistence:
+    enabled: true
+    storageClass: "managed-premium"
+    size: 10Gi
+    accessMode: ReadWriteOnce
+  
+  service:
+    type: ClusterIP
+    port: 6379
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: api.finpay.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: payment-api-service
+              port: 8080
+  tls:
+    - secretName: finpay-tls
+      hosts:
+        - api.finpay.com
+
+# Network Policies
+networkPolicies:
+  enabled: true
+
+# ConfigMap and Secrets
+configMap:
+  enabled: true
+
+secrets:
+  enabled: true
+  # Secrets should be provided via external secrets or sealed secrets
+  # For demo purposes, we define structure here
+  databaseUrl: ""  # Will be provided during deployment
+  redisPassword: ""  # Optional
+
+# Security Context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  capabilities:
+    drop:
+      - ALL
+
+# Pod Security
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+# Service Account
+serviceAccount:
+  create: true
+  annotations: {}
+  name: "finpay-sa"
+
+# Azure specific
+azure:
+  keyVault:
+    enabled: true
+    name: ""  # Will be set per environment
+    tenantId: ""
