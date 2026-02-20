@@ -1,0 +1,72 @@
+# ============================================
+# ALERTMANAGER CONFIGURATION
+# ============================================
+
+global:
+  # Default URL for resolve (when alert ends)
+  resolve_timeout: 5m
+
+# Templates for messages (optional)
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+# Routing - where to send alerts
+route:
+  # Default receiver for all alerts
+  receiver: 'default-receiver'
+  
+  # Grouping alerts
+  group_by: ['alertname', 'cluster', 'service']
+  
+  # Wait 10s before sending first alert from group
+  group_wait: 10s
+  
+  # Wait 10s before sending alert with new instance in existing group
+  group_interval: 10s
+  
+  # If alert is still ongoing, remind every 3h
+  repeat_interval: 3h
+  
+  # Sub-routes - different alerts to different receivers
+  routes:
+    # Critical alerts go to critical-receiver
+    - match:
+        severity: critical
+      receiver: critical-receiver
+      continue: false  # Don't send further
+    
+    # Warning alerts go to warning-receiver
+    - match:
+        severity: warning
+      receiver: warning-receiver
+      continue: false
+
+# Inhibition rules - disable alerts when another alert is active
+inhibit_rules:
+  # If AppDown is firing, don't send HighErrorRate (it's obvious)
+  - source_match:
+      alertname: 'AppDown'
+    target_match:
+      alertname: 'HighErrorRate'
+    equal: ['job']
+
+# Receivers - where to actually send alerts
+receivers:
+  # Default receiver - dummy (does nothing, only logs)
+  - name: 'default-receiver'
+    # Can add webhook, email, Slack, PagerDuty, etc.
+    # For now empty - only for testing
+  
+  # Critical receiver - in production would send to PagerDuty/Slack
+  - name: 'critical-receiver'
+    # Example webhook (commented)
+    # webhook_configs:
+    #   - url: 'http://localhost:5001/alert'
+    #     send_resolved: true
+  
+  # Warning receiver
+  - name: 'warning-receiver'
+    # Example webhook
+    # webhook_configs:
+    #   - url: 'http://localhost:5002/alert'
+    #     send_resolved: true

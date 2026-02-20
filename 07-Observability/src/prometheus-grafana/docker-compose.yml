@@ -1,0 +1,135 @@
+version: '3.8'
+
+# We define named volumes - persistent storage for data
+# This way data survives container restarts
+volumes:
+  prometheus-data:
+  grafana-data:
+  alertmanager-data:
+
+# We define custom network - isolation and easy communication between containers
+networks:
+  monitoring:
+    driver: bridge
+
+services:
+  # ============================================
+  # PROMETHEUS - Metrics collection system
+  # ============================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    # Restart policy - container automatically starts on error or Docker restart
+    restart: unless-stopped
+    # Mapowanie portów: host:container
+    ports:
+      - "9090:9090"
+    # We mount configuration files from host to container
+    volumes:
+      - ./prometheus-config:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    # Start arguments for Prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'  # Keep data for 15 days
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks:
+      - monitoring
+
+  # ============================================
+  # NODE EXPORTER - System metrics (CPU, RAM, disk)
+  # ============================================
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
+    # We mount host filesystems (read-only) so node-exporter can read metrics
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    # Arguments telling where host filesystems are mounted
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    networks:
+      - monitoring
+
+  # ============================================
+  # GRAFANA - Data visualization
+  # ============================================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+      # Environment variables - configuration through environment variables
+    environment:
+      # SECURITY BEST PRACTICE: Change default password
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=devops2026!
+      # Disable analytics (GDPR compliance)
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      # Enable provisioning - automatic configuration from files
+      - GF_PATHS_PROVISIONING=/etc/grafana/provisioning
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - monitoring
+    # Grafana depends on Prometheus - Docker waits for Prometheus to start
+    depends_on:
+      - prometheus
+
+  # ============================================
+  # EXAMPLE APP - HTTP application with metrics
+  # ============================================
+  example-app:
+    image: quay.io/brancz/prometheus-example-app:v0.3.0
+    container_name: example-app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    # The application automatically exposes the /metrics endpoint
+    networks:
+      - monitoring
+
+  # ============================================
+  # ALERTMANAGER - Alert management system
+  # ============================================
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    restart: unless-stopped
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+      - alertmanager-data:/alertmanager
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    networks:
+      - monitoring
+
+  # ============================================
+  # BLACKBOX EXPORTER - HTTP/TCP/ICMP probing
+  # ============================================
+  blackbox-exporter:
+    image: prom/blackbox-exporter:latest
+    container_name: blackbox-exporter
+    restart: unless-stopped
+    ports:
+      - "9115:9115"
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml
+    command:
+      - '--config.file=/etc/blackbox_exporter/config.yml'
+    networks:
+      - monitoring

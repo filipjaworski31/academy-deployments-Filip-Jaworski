@@ -1,0 +1,92 @@
+# ============================================
+# PROMETHEUS ALERT RULES
+# ============================================
+
+groups:
+  # Application alerts group
+  - name: application_alerts
+    interval: 15s  # How often to evaluate rules
+    rules:
+      # Alert 1: High error rate
+      - alert: HighErrorRate
+        # Condition: error rate > 5%
+        expr: |
+          (
+            sum(rate(http_requests_total{job="example-app",code=~"4..|5.."}[5m]))
+            /
+            sum(rate(http_requests_total{job="example-app"}[5m]))
+          ) > 0.05
+        # Condition must be met for 5 minutes
+        for: 5m
+        labels:
+          severity: warning
+          component: application
+          team: backend
+        annotations:
+          summary: "High HTTP error rate detected"
+          description: "Error rate is {{ $value | humanizePercentage }} (threshold: 5%)"
+          dashboard: "http://localhost:3000/d/app-monitoring"
+          runbook: "https://wiki.example.com/runbooks/high-error-rate"
+      
+      # Alert 2: Application is down
+      - alert: AppDown
+        # Condition: up metric = 0 (target down)
+        expr: up{job="example-app"} == 0
+        # Must be down for 2 minutes
+        for: 2m
+        labels:
+          severity: critical
+          component: application
+          team: backend
+        annotations:
+          summary: "Application {{ $labels.instance }} is down"
+          description: "Example app has been unreachable for more than 2 minutes"
+          dashboard: "http://localhost:3000/d/app-monitoring"
+          runbook: "https://wiki.example.com/runbooks/app-down"
+      
+      # Alert 3: High latency (optional)
+      - alert: HighLatency
+        # Condition: p95 latency > 1s
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket{job="example-app"}[5m])) by (le)
+          ) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+          component: application
+          team: backend
+        annotations:
+          summary: "High request latency"
+          description: "P95 latency is {{ $value }}s (threshold: 1s)"
+          dashboard: "http://localhost:3000/d/app-monitoring"
+
+  # Infrastructure alerts group
+  - name: infrastructure_alerts
+    interval: 30s
+    rules:
+      # Alert 4: High CPU
+      - alert: HighCPU
+        expr: |
+          100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          component: infrastructure
+          team: platform
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is {{ $value | humanize }}%"
+      
+      # Alert 5: Low memory
+      - alert: LowMemory
+        expr: |
+          (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 < 10
+        for: 5m
+        labels:
+          severity: critical
+          component: infrastructure
+          team: platform
+        annotations:
+          summary: "Low memory on {{ $labels.instance }}"
+          description: "Available memory is {{ $value | humanize }}%"

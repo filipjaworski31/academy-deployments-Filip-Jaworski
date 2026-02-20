@@ -1,0 +1,29 @@
+# ============================================
+# GRAFANA DATASOURCE PROVISIONING
+# ============================================
+
+apiVersion: 1
+
+# List of datasources (data sources)
+datasources:
+  # Prometheus as the main metrics source
+  - name: Prometheus
+    type: prometheus
+    # URL - we use the name of the container from docker-compose
+    url: http://prometheus:9090
+    # Default source - used automatically in new panels
+    isDefault: true
+    # Access:
+    # - proxy: requests through Grafana backend (safer)
+    # - direct: requests from browser directly to Prometheus
+    access: proxy
+    # Can be edited in UI (false = only through provisioning)
+    editable: false
+    # JSON options - additional settings
+    jsonData:
+      # HTTP method for queries
+      httpMethod: POST
+      # Timeout for queries
+      timeInterval: 15s
+      # Custom query parameters
+      customQueryParameters: ''

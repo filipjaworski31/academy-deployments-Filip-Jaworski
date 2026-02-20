@@ -1,0 +1,24 @@
+# ============================================
+# GRAFANA DASHBOARD PROVISIONING
+# ============================================
+
+apiVersion: 1
+
+# List of dashboard providers
+providers:
+  # Provider 1: Dashboards from local folder
+  - name: 'Local Dashboards'
+    # Typ: file system
+    type: file
+    # Can be edited in UI
+    # false = read-only (best practice)
+    disableDeletion: false
+    # Update dashboards when files change
+    updateIntervalSeconds: 10
+    # UI settings
+    allowUiUpdates: true
+    options:
+      # Path to folder with dashboards (inside container)
+      path: /etc/grafana/provisioning/dashboards
+      # Recursively search in subfolders
+      foldersFromFilesStructure: true
